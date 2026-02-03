@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Agentic AI Task Runner</title>
+
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      background: radial-gradient(circle at top, #0f172a, #020617);
+      font-family: "Segoe UI", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #e5e7eb;
+    }
+
+    .card {
+      width: 720px;
+      background: #020617;
+      border-radius: 14px;
+      padding: 30px;
+      box-shadow: 0 0 40px rgba(56, 189, 248, 0.15);
+    }
+
+    h1 {
+      margin-top: 0;
+      text-align: center;
+      color: #38bdf8;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    input {
+      flex: 1;
+      padding: 14px;
+      border-radius: 8px;
+      border: none;
+      outline: none;
+      font-size: 15px;
+    }
+
+    button {
+      padding: 14px 20px;
+      background: #38bdf8;
+      color: #020617;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    button:disabled {
+      background: #475569;
+      cursor: not-allowed;
+    }
+
+    .panel {
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 15px;
+      height: 260px;
+      overflow-y: auto;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .event {
+      color: #7dd3fc;
+      margin-bottom: 6px;
+    }
+
+    .final {
+      color: #e5e7eb;
+      margin-top: 12px;
+    }
+
+    .done {
+      color: #22c55e;
+      margin-top: 14px;
+      font-weight: bold;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="card">
+    <h1>🤖 Agentic AI Task Runner</h1>
+
+    <div class="input-row">
+      <input id="task" placeholder="Enter a complex task…" />
+      <button id="runBtn">Run</button>
+    </div>
+
+    <div id="output" class="panel"></div>
+
+    <div class="footer">
+      Async multi-agent system with real-time streaming
+    </div>
+  </div>
+
+  <script>
+    let evtSource = null;
+    let finalLine = null;
+
+    document.getElementById("runBtn").addEventListener("click", runTask);
+
+    function runTask() {
+      const output = document.getElementById("output");
+      const button = document.getElementById("runBtn");
+      const task = document.getElementById("task").value;
+
+      output.innerHTML = "";
+      finalLine = null;
+
+      button.disabled = true;
+      button.textContent = "Running...";
+
+      fetch("/task?task=" + encodeURIComponent(task), {
+        method: "POST"
+      });
+
+      evtSource = new EventSource("/stream");
+
+      evtSource.onmessage = function (event) {
+        const data = event.data;
+
+        // Agent lifecycle events
+        if (data.startsWith("EVENT::")) {
+          const div = document.createElement("div");
+          div.className = "event";
+          div.textContent = "• " + data.replace("EVENT::", "");
+          output.appendChild(div);
+          finalLine = null;
+        }
+
+        // Final streamed answer
+        else if (data.startsWith("FINAL::")) {
+          if (!finalLine) {
+            finalLine = document.createElement("div");
+            finalLine.className = "final";
+            output.appendChild(finalLine);
+          }
+          finalLine.textContent += data.replace("FINAL::", "") + " ";
+        }
+
+        output.scrollTop = output.scrollHeight;
+      };
+
+      evtSource.addEventListener("done", function () {
+        const done = document.createElement("div");
+        done.className = "done";
+        done.textContent = "✓ Task completed successfully";
+        output.appendChild(done);
+
+        button.disabled = false;
+        button.textContent = "Run";
+        evtSource.close();
+      });
+    }
+  </script>
+
+</body>
+</html>
